@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prajal Kumar Shivhare | 3D Universe Portfolio</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { margin: 0; overflow-x: hidden; background: #000; color: #fff; font-family: 'Outfit', sans-serif; }
+        
+        /* 3D Canvas Fixed Behind Everything */
+        #universe-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 0;
+            pointer-events: auto; /* Allows mouse interaction */
+        }
+
+        /* Glassmorphism Cards with 3D Transform */
+        .glass-3d {
+            background: rgba(255,255,255,0.04);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1);
+            transform-style: preserve-3d;
+            perspective: 1000px;
+            transition: transform 0.15s ease-out, box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        .glass-3d:hover {
+            box-shadow: 0 12px 40px rgba(59,130,246,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+            border-color: rgba(59,130,246,0.5);
+        }
+
+        /* 3D Text Glow */
+        .text-glow {
+            text-shadow: 0 0 10px rgba(59,130,246,0.5), 0 0 30px rgba(59,130,246,0.3), 0 0 60px rgba(139,92,246,0.2);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #05050a; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(#3b82f6, #8b5cf6); border-radius: 3px; }
+
+        /* Section Spacing */
+        section { position: relative; z-index: 10; }
+        
+        /* Loading Screen */
+        #loader {
+            position: fixed; inset: 0; z-index: 9999;
+            background: #000; display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+        #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .loader-ring {
+            width: 60px; height: 60px; border: 3px solid transparent;
+            border-top: 3px solid #3b82f6; border-right: 3px solid #8b5cf6;
+            border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Scroll Indicator Pulse */
+        .scroll-pulse {
+            animation: pulse-ring 2s infinite;
+        }
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(59,130,246,0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(59,130,246,0); }
+            100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="flex flex-col items-center gap-4">
+            <div class="loader-ring"></div>
+            <p class="text-sm text-slate-400 tracking-widest uppercase">Loading Universe...</p>
+        </div>
+    </div>
+
+    <!-- 3D Universe Background -->
+    <canvas id="universe-canvas"></canvas>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 w-full z-50 px-6 py-4 flex justify-between items-center backdrop-blur-md bg-black/30 border-b border-white/5">
+        <a href="#" class="text-2xl font-bold font-[Space Grotesk] tracking-tighter flex items-center gap-2">
+            <i class="fas fa-planet-ringed text-blue-500"></i> PRAJAL<span class="text-blue-500">.SPACE</span>
+        </a>
+        <div class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+            <a href="#home" class="hover:text-blue-400 transition">Home</a>
+            <a href="#skills" class="hover:text-blue-400 transition">Skills</a>
+            <a href="#work" class="hover:text-blue-400 transition">Work</a>
+            <a href="#contact" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full transition shadow-lg shadow-blue-600/30">
+                Let's Talk
+            </a>
+        </div>
+        <button id="mobileMenuBtn" class="md:hidden text-white text-xl"><i class="fas fa-bars"></i></button>
+    </nav>
+
+    <!-- Mobile Menu -->
+    <div id="mobileMenu" class="fixed inset-0 z-40 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center gap-6 hidden">
+        <button id="closeMobileMenu" class="absolute top-6 right-6 text-white text-2xl"><i class="fas fa-times"></i></button>
+        <a href="#home" class="text-xl font-bold text-white hover:text-blue-400 transition">Home</a>
+        <a href="#skills" class="text-xl font-bold text-white hover:text-blue-400 transition">Skills</a>
+        <a href="#work" class="text-xl font-bold text-white hover:text-blue-400 transition">Work</a>
+        <a href="#contact" class="text-xl font-bold text-white hover:text-blue-400 transition">Contact</a>
+    </div>
+
+    <!-- HERO SECTION -->
+    <section id="home" class="min-h-screen flex flex-col justify-center items-center text-center px-4 pt-20">
+        <div class="max-w-4xl">
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-slate-300 mb-8 backdrop-blur-sm scroll-pulse">
+                <span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span> Available for Opportunities
+            </div>
+            <h1 class="text-5xl md:text-8xl font-bold font-[Space Grotesk] mb-6 text-white text-glow leading-tight">
+                Prajal Kumar<br>Shivhare
+            </h1>
+            <p class="text-lg md:text-2xl text-slate-400 max-w-2xl mx-auto mb-12 leading-relaxed">
+                Full Stack Developer & Digital Marketer<br>
+                Building <span class="text-blue-400 font-semibold">digital universes</span> that drive real growth.
+            </p>
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <a href="#skills" class="group relative px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-full overflow-hidden transition shadow-xl shadow-blue-600/30">
+                    <span class="relative z-10 flex items-center gap-2">Explore Skills <i class="fas fa-rocket ml-1"></i></span>
+                </a>
+                <a href="#contact" class="px-8 py-4 border border-white/20 hover:bg-white/10 rounded-full transition backdrop-blur-sm text-white font-semibold flex items-center justify-center gap-2">
+                    <i class="fas fa-envelope"></i> Contact Me
+                </a>
+            </div>
+        </div>
+        
+        <!-- Scroll Indicator -->
+        <div class="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-60">
+            <span class="text-xs tracking-widest uppercase">Scroll</span>
+            <i class="fas fa-chevron-down animate-bounce"></i>
+        </div>
+    </section>
+
+    <!-- 3D SKILLS SECTION -->
+    <section id="skills" class="py-24 px-6">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl md:text-5xl font-bold font-[Space Grotesk] mb-4">My <span class="text-blue-500">Cosmic Skills</span></h2>
+                <p class="text-slate-400 max-w-xl mx-auto">Hover to interact. Each planet represents a core competency.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8" id="skills-grid">
+                <!-- Frontend -->
+                <div class="glass-3d p-8 rounded-2xl cursor-pointer skill-card" data-tilt>
+                    <div class="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mb-6 skill-icon text-blue-400 text-3xl mx-auto">
+                        <i class="fab fa-react"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2 text-center">Frontend Dev</h3>
+                    <p class="text-slate-400 text-sm mb-4 text-center">React, Next.js, Tailwind, Three.js</p>
+                    <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-blue-500 h-full rounded-full w-0 transition-all duration-1000" data-width="92%"></div>
+                    </div>
+                </div>
+
+                <!-- Backend -->
+                <div class="glass-3d p-8 rounded-2xl cursor-pointer skill-card" data-tilt>
+                    <div class="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mb-6 skill-icon text-green-400 text-3xl mx-auto">
+                        <i class="fab fa-node-js"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2 text-center">Backend & DB</h3>
+                    <p class="text-slate-400 text-sm mb-4 text-center">Node.js, Express, PostgreSQL, MongoDB</p>
+                    <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-green-500 h-full rounded-full w-0 transition-all duration-1000" data-width="88%"></div>
+                    </div>
+                </div>
+
+                <!-- Marketing -->
+                <div class="glass-3d p-8 rounded-2xl cursor-pointer skill-card" data-tilt>
+                    <div class="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mb-6 skill-icon text-purple-400 text-3xl mx-auto">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2 text-center">Digital Marketing</h3>
+                    <p class="text-slate-400 text-sm mb-4 text-center">SEO, Google/Meta Ads, GA4, Analytics</p>
+                    <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-purple-500 h-full rounded-full w-0 transition-all duration-1000" data-width="90%"></div>
+                    </div>
+                </div>
+
+                <!-- DevOps -->
+                <div class="glass-3d p-8 rounded-2xl cursor-pointer skill-card" data-tilt>
+                    <div class="w-16 h-16 bg-orange-500/20 rounded-full flex items-center justify-center mb-6 skill-icon text-orange-400 text-3xl mx-auto">
+                        <i class="fas fa-server"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2 text-center">DevOps & Cloud</h3>
+                    <p class="text-slate-400 text-sm mb-4 text-center">AWS, Docker, CI/CD, Git, Figma</p>
+                    <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-orange-500 h-full rounded-full w-0 transition-all duration-1000" data-width="85%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- WORK / PROJECTS SECTION -->
+    <section id="work" class="py-24 px-6 bg-gradient-to-b from-transparent via-black/40 to-transparent backdrop-blur-sm">
+        <div class="max-w-6xl mx-auto">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl md:text-5xl font-bold font-[Space Grotesk] mb-4">Featured <span class="text-purple-500">Missions</span></h2>
+                <p class="text-slate-400">Real projects. Measurable impact. Code + Growth.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Project 1 -->
+                <div class="glass-3d rounded-2xl overflow-hidden group">
+                    <div class="h-56 bg-gradient-to-br from-blue-900/60 to-slate-900 flex items-center justify-center relative">
+                        <i class="fas fa-shopping-cart text-6xl text-white/10 group-hover:scale-110 group-hover:text-white/20 transition-all duration-500"></i>
+                        <div class="absolute top-4 right-4 px-3 py-1 bg-green-500/20 text-green-400 text-xs font-bold rounded-full border border-green-500/30">+150% Traffic</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Headless E-Commerce</h3>
+                        <p class="text-slate-400 text-sm mb-4">Next.js storefront with Shopify API. Optimized Core Web Vitals & implemented technical SEO.</p>
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">Next.js</span>
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">SEO</span>
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">Stripe</span>
+                        </div>
+                        <a href="#" class="text-blue-400 text-sm font-medium hover:underline flex items-center gap-2">View Case Study <i class="fas fa-arrow-right text-xs"></i></a>
+                    </div>
+                </div>
+
+                <!-- Project 2 -->
+                <div class="glass-3d rounded-2xl overflow-hidden group">
+                    <div class="h-56 bg-gradient-to-br from-purple-900/60 to-slate-900 flex items-center justify-center relative">
+                        <i class="fas fa-bullseye text-6xl text-white/10 group-hover:scale-110 group-hover:text-white/20 transition-all duration-500"></i>
+                        <div class="absolute top-4 right-4 px-3 py-1 bg-blue-500/20 text-blue-400 text-xs font-bold rounded-full border border-blue-500/30">-35% CAC</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">SaaS Growth Engine</h3>
+                        <p class="text-slate-400 text-sm mb-4">MERN dashboard with real-time analytics. Ran targeted ad campaigns with A/B tested landing pages.</p>
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">React</span>
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">Node.js</span>
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">Meta Ads</span>
+                        </div>
+                        <a href="#" class="text-blue-400 text-sm font-medium hover:underline flex items-center gap-2">View Case Study <i class="fas fa-arrow-right text-xs"></i></a>
+                    </div>
+                </div>
+
+                <!-- Project 3 -->
+                <div class="glass-3d rounded-2xl overflow-hidden group">
+                    <div class="h-56 bg-gradient-to-br from-orange-900/60 to-slate-900 flex items-center justify-center relative">
+                        <i class="fas fa-robot text-6xl text-white/10 group-hover:scale-110 group-hover:text-white/20 transition-all duration-500"></i>
+                        <div class="absolute top-4 right-4 px-3 py-1 bg-purple-500/20 text-purple-400 text-xs font-bold rounded-full border border-purple-500/30">Automated</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">CRM Automation</h3>
+                        <p class="text-slate-400 text-sm mb-4">Python scraper + HubSpot API integration. Automated email sequences increased open rate by 22%.</p>
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">Python</span>
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">APIs</span>
+                            <span class="px-2 py-1 bg-white/5 text-xs rounded border border-white/10">HubSpot</span>
+                        </div>
+                        <a href="#" class="text-blue-400 text-sm font-medium hover:underline flex items-center gap-2">View Case Study <i class="fas fa-arrow-right text-xs"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTACT SECTION -->
+    <section id="contact" class="py-24 px-6">
+        <div class="max-w-3xl mx-auto glass-3d p-8 md:p-12 rounded-3xl text-center">
+            <h2 class="text-3xl md:text-4xl font-bold font-[Space Grotesk] mb-4">Let's Launch Something <span class="text-blue-500">Great</span></h2>
+            <p class="text-slate-400 mb-8">Open to full-time roles, freelance projects, and marketing-tech collaborations.</p>
+            
+            <form class="space-y-5 text-left" onsubmit="event.preventDefault(); alert('Thank you! Prajal will get back to you soon.');">
+                <div class="grid md:grid-cols-2 gap-5">
+                    <input type="text" placeholder="Your Name" required class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+                    <input type="email" placeholder="Your Email" required class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+                </div>
+                <select class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+                    <option>Project Type</option>
+                    <option>Web Development</option>
+                    <option>Digital Marketing / SEO</option>
+                    <option>Full Stack + Growth Strategy</option>
+                </select>
+                <textarea rows="4" placeholder="Tell me about your project..." class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"></textarea>
+                <button type="submit" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2">
+                    Send Message <i class="fas fa-paper-plane"></i>
+                </button>
+            </form>
+
+            <div class="mt-10 flex justify-center gap-5">
+                <a href="mailto:prajal.shivhare@email.com" class="w-12 h-12 glass-3d rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:border-blue-500 hover:bg-blue-500/10 transition"><i class="fas fa-envelope text-lg"></i></a>
+                <a href="https://www.linkedin.com/in/prajal-kumar-shivhare" target="_blank" class="w-12 h-12 glass-3d rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:border-blue-500 hover:bg-blue-500/10 transition"><i class="fab fa-linkedin-in text-lg"></i></a>
+                <a href="#" target="_blank" class="w-12 h-12 glass-3d rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:border-gray-500 hover:bg-gray-500/10 transition"><i class="fab fa-github text-lg"></i></a>
+                <a href="#" target="_blank" class="w-12 h-12 glass-3d rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:border-pink-500 hover:bg-pink-500/10 transition"><i class="fab fa-instagram text-lg"></i></a>
+            </div>
+        </div>
+        
+        <footer class="text-center mt-16 text-slate-600 text-sm">
+            <p>&copy; 2026 Prajal Kumar Shivhare. Built with Three.js & Tailwind CSS.</p>
+        </footer>
+    </section>
+
+    <!-- JAVASCRIPT: 3D UNIVERSE ENGINE -->
+    <script>
+        // ==========================================
+        // 1. THREE.JS UNIVERSE SETUP
+        // ==========================================
+        const canvas = document.getElementById('universe-canvas');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.02); // Depth fog
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 5;
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x333333);
+        scene.add(ambientLight);
+
+        const pointLight = new THREE.PointLight(0x3b82f6, 2, 100);
+        pointLight.position.set(5, 5, 5);
+        scene.add(pointLight);
+
+        const purpleLight = new THREE.PointLight(0x8b5cf6, 1.5, 100);
+        purpleLight.position.set(-5, -3, 4);
+        scene.add(purpleLight);
+
+        // ==========================================
+        // 2. STARFIELD (Background Stars)
+        // ==========================================
+        function createStars() {
+            const geometry = new THREE.BufferGeometry();
+            const count = 3000;
+            const positions = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+
+            for (let i = 0; i < count * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 50;
+                positions[i + 1] = (Math.random() - 0.5) * 50;
+                positions[i + 2] = (Math.random() - 0.5) * 50;
+
+                // Random star colors (white, blue, purple tint)
+                const colorChoice = Math.random();
+                if (colorChoice < 0.3) { colors[i] = 0.6; colors[i+1] = 0.7; colors[i+2] = 1; } // Blue
+                else if (colorChoice < 0.5) { colors[i] = 0.9; colors[i+1] = 0.7; colors[i+2] = 1; } // Purple
+                else { colors[i] = 1; colors[i+1] = 1; colors[i+2] = 1; } // White
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({ size: 0.05, vertexColors: true, transparent: true, opacity: 0.8 });
+            const stars = new THREE.Points(geometry, material);
+            scene.add(stars);
+            return stars;
+        }
+        const stars = createStars();
+
+        // ==========================================
+        // 3. CENTRAL PLANET (Hero Planet)
+        // ==========================================
+        function createPlanet(radius, color, emissive, position) {
+            const geometry = new THREE.SphereGeometry(radius, 64, 64);
+            const material = new THREE.MeshStandardMaterial({
+                color, emissive, emissiveIntensity: 0.2,
+                roughness: 0.7, metalness: 0.3
+            });
+            const planet = new THREE.Mesh(geometry, material);
+            planet.position.copy(position);
+            return planet;
+        }
+
+        // Main Planet (Represents Prajal)
+        const mainPlanet = createPlanet(1.2, 0x3b82f6, 0x1e3a8a, new THREE.Vector3(0, 0, 0));
+        scene.add(mainPlanet);
+
+        // Atmosphere Glow
+        const glowGeometry = new THREE.SphereGeometry(1.35, 32, 32);
+        const glowMaterial = new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.15, side: THREE.BackSide });
+        const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+        mainPlanet.add(glow);
+
+        // ==========================================
+        // 4. ORBITING PLANETS
+        // ==========================================
+        const orbitingPlanets = [];
+        const orbitData = [
+            { radius: 0.4, color: 0x8b5cf6, emissive: 0x4c1d95, distance: 2.5, speed: 0.3 }, // Purple
+            { radius: 0.25, color: 0x10b981, emissive: 0x064e3b, distance: 3.5, speed: 0.2 }, // Green
+            { radius: 0.35, color: 0xf59e0b, emissive: 0x78350f, distance: 4.8, speed: 0.15 }, // Orange
+            { radius: 0.2, color: 0xec4899, emissive: 0x701a75, distance: 6, speed: 0.1 }, // Pink
+        ];
+
+        orbitData.forEach((data, i) => {
+            const planet = createPlanet(data.radius, data.color, data.emissive, new THREE.Vector3(0, 0, 0));
+            
+            // Add ring to first planet
+            if (i === 0) {
+                const ringGeo = new THREE.RingGeometry(0.5, 0.8, 32);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, side: THREE.DoubleSide, transparent: true, opacity: 0.4 });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2;
+                planet.add(ring);
+            }
+
+            const pivot = new THREE.Object3D();
+            pivot.add(planet);
+            planet.position.x = data.distance;
+            scene.add(pivot);
+            orbitingPlanets.push({ pivot, planet, speed: data.speed, distance: data.distance });
+        });
+
+        // ==========================================
+        // 5. NEBULA PARTICLES (Dust Clouds)
+        // ==========================================
+        function createNebula() {
+            const geo = new THREE.BufferGeometry();
+            const count = 500;
+            const pos = new Float32Array(count * 3);
+            for(let i=0; i<count*3; i++) pos[i] = (Math.random() - 0.5) * 20;
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({ color: 0x8b5cf6, size: 0.1, transparent: true, opacity: 0.3 });
+            return new THREE.Points(geo, mat);
+        }
+        const nebula = createNebula();
+        scene.add(nebula);
+
+        // ==========================================
+        // 6. MOUSE INTERACTION
+        // ==========================================
+        let mouseX = 0, mouseY = 0;
+        let targetX = 0, targetY = 0;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX / window.innerWidth) - 0.5;
+            mouseY = (e.clientY / window.innerHeight) - 0.5;
+        });
+
+        // ==========================================
+        // 7. ANIMATION LOOP
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            const elapsed = clock.getElapsedTime();
+
+            // Smooth camera follow mouse
+            targetX = mouseX * 2;
+            targetY = mouseY * 2;
+            camera.position.x += (targetX - camera.position.x) * 0.05;
+            camera.position.y += (-targetY - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+
+            // Rotate main planet
+            mainPlanet.rotation.y = elapsed * 0.1;
+            glow.scale.setScalar(1 + Math.sin(elapsed * 0.5) * 0.05);
+
+            // Orbit planets
+            orbitingPlanets.forEach(p => {
+                p.pivot.rotation.y = elapsed * p.speed;
+                p.pivot.rotation.x = Math.sin(elapsed * 0.2) * 0.1;
+                p.planet.rotation.y = elapsed * 0.5;
+            });
+
+            // Rotate background elements
+            stars.rotation.y = elapsed * 0.02;
+            nebula.rotation.y = elapsed * 0.01;
+            nebula.rotation.x = elapsed * 0.005;
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // ==========================================
+        // 8. RESIZE HANDLER
+        // ==========================================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==========================================
+        // 9. UI INTERACTIONS (Tilt, Reveal, Mobile Menu)
+        // ==========================================
+        // Hide Loader
+        window.addEventListener('load', () => {
+            setTimeout(() => document.getElementById('loader').classList.add('hidden'), 800);
+        });
+
+        // 3D Tilt Cards
+        document.querySelectorAll('.skill-card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left, y = e.clientY - rect.top;
+                const centerX = rect.width / 2, centerY = rect.height / 2;
+                const rotateX = ((y - centerY) / centerY) * -12;
+                const rotateY = ((x - centerX) / centerX) * 12;
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.05, 1.05, 1.05)`;
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale3d(1, 1, 1)';
+            });
+        });
+
+        // Scroll Reveal & Skill Bars
+        const observer = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                    // Animate skill bars
+                    entry.target.querySelectorAll('[data-width]').forEach(bar => {
+                        bar.style.width = bar.dataset.width;
+                    });
+                }
+            });
+        }, { threshold: 0.15 });
+
+        document.querySelectorAll('.glass-3d').forEach(el => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(30px)';
+            el.style.transition = 'all 0.8s cubic-bezier(0.4, 0, 0.2, 1)';
+            observer.observe(el);
+        });
+
+        // Smooth Scroll
+        document.querySelectorAll('a[href^="#"]').forEach(a => {
+            a.addEventListener('click', e => {
+                e.preventDefault();
+                const target = document.querySelector(a.getAttribute('href'));
+                if (target) target.scrollIntoView({ behavior: 'smooth' });
+                document.getElementById('mobileMenu').classList.add('hidden');
+            });
+        });
+
+        // Mobile Menu
+        document.getElementById('mobileMenuBtn').addEventListener('click', () => document.getElementById('mobileMenu').classList.remove('hidden'));
+        document.getElementById('closeMobileMenu').addEventListener('click', () => document.getElementById('mobileMenu').classList.add('hidden'));
+    </script>
+</body>
+</html>
